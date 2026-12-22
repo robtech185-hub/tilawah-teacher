@@ -1,0 +1,73 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>حساب معلم جديد | تلاوة</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="assets/icon-192.png"><meta name="theme-color" content="#1c4232">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800&family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="accounts.css"><style>
+body .chips{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+body .chips .chip{display:flex;align-items:center;justify-content:space-between;min-height:52px;padding:10px 14px;border:2px solid #d6ece1;border-radius:16px;background:#fff;color:#1f5c45;font:800 1rem Cairo,sans-serif;cursor:pointer;transition:.18s}
+body .chips .chip:last-child{grid-column:1/-1}
+body .chips .chip::after{content:"";width:22px;height:22px;border-radius:50%;border:2px solid #b9d9ca;box-sizing:border-box}
+body .chips .chip.on{background:linear-gradient(135deg,#2a8061,#1f6a50);border-color:#1f6a50;color:#fff;box-shadow:0 8px 18px -10px #1f6a50}
+body .chips .chip.on::after{content:"✓";display:grid;place-items:center;background:#f7cf5d;border-color:#f7cf5d;color:#3d2c00;font-size:.85rem}
+</style></head>
+<body class="pattern">
+<div class="app-topbar"><div class="app-brand"><img src="assets/logo.png" alt=""><b>تلاوة</b></div><span class="app-pill">👨‍🏫 حساب معلم جديد</span></div>
+<main class="acc"><div class="abox" id="box"></div></main>
+<script src="config.js"></script><script src="dialog.js"></script><script src="accounts.js"></script><script src="icons.js"></script>
+<script>
+(function () {
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+  const { COUNTRIES, esc, authErr, client } = window.TLA, box = document.getElementById("box"), words = s => s.trim().split(/\s+/).filter(Boolean);
+  const { DAYS, CUR, t12, dayNames, curName } = window.TLA;
+  const STEPS = [
+    { k: "name", q: "ما اسمك؟", h: "الاسم الأول واسم الأب (أو الاسم الثلاثي)", type: "text", ph: "مثال: محمد أحمد علي", ok: v => words(v).length >= 2 || "اكتب اسمك الأول واسم الأب على الأقل" },
+    { k: "wa", q: "ما رقم الواتساب؟", h: "اكتبه مع كود الدولة، مثال: 201012345678", type: "tel", ph: "201012345678", ok: v => String(v || "").replace(/\D/g, "").length >= 9 || "اكتب رقم واتساب صحيحًا" },
+    { k: "email", q: "ما بريدك الإلكتروني؟", h: "سنستخدمه لتسجيل الدخول", type: "email", ph: "name@email.com", ok: v => /^\S+@\S+\.\S+$/.test(String(v || "").trim()) || "اكتب بريدًا صحيحًا" },
+    { k: "pass", q: "اختر كلمة مرور", h: "6 أحرف على الأقل", type: "password", ph: "••••••••", ok: v => String(v || "").length >= 6 || "كلمة المرور يجب ألا تقل عن 6 أحرف" },
+    { k: "days", q: "ما أيام عملك؟", h: "اختر يومًا أو أكثر", type: "days", ok: v => (v && v.length > 0) || "اختر يوم عمل واحدًا على الأقل" },
+    { k: "hours", q: "ما ساعات عملك؟", h: "من أي ساعة إلى أي ساعة", type: "hours", ok: v => (v && v.from && v.to && v.from !== v.to) || "حدّد وقت البداية والنهاية (مختلفين)" },
+    { k: "price", q: "كم سعر الحصة؟", h: "بالجنيه المصري أو أي عملة تختارها", type: "price", ok: v => (v && Number(v.amount) > 0) || "اكتب سعر الحصة" },
+    { k: "country", q: "من أي دولة أنت؟", h: "اختر دولتك ثم يُنشأ حسابك فورًا", type: "country", ok: v => !!v || "اختر الدولة" }
+  ];
+  let i = 0, D = { days: [], hours: { from: "09:00", to: "17:00" }, price: { amount: "", cur: "EGP" } }, busy = false;
+  function field(s) {
+    if (s.type === "days") return `<div class="chips">${DAYS.map(([k, n]) => `<button type="button" class="chip${D.days.includes(k) ? " on" : ""}" data-d="${k}">${n}</button>`).join("")}</div>`;
+    if (s.type === "hours") return `<div class="two"><div><label for="hf">من</label><input id="hf" type="time" value="${D.hours.from}"></div><div><label for="ht">إلى</label><input id="ht" type="time" value="${D.hours.to}"></div></div>`;
+    if (s.type === "price") return `<div class="two"><div><label for="pa">السعر</label><input id="pa" type="number" inputmode="decimal" min="1" step="any" value="${esc(D.price.amount)}" placeholder="100"></div><div><label for="pc">العملة</label><select id="pc">${CUR.map(([c, n]) => `<option value="${c}"${c === D.price.cur ? " selected" : ""}>${n} (${c})</option>`).join("")}</select></div></div>`;
+    if (s.type === "country") return `<select id="in"><option value="">— اختر —</option>${COUNTRIES.map(x => `<option${x === D.country ? " selected" : ""}>${x}</option>`).join("")}</select>`;
+    if (s.type === "password") return `<div class="pw"><input id="in" type="password" autocomplete="new-password" placeholder="${s.ph}" value="${esc(D[s.k] || "")}">${window.TLA.eyeBtn("eye")}</div>`;
+        return `<input id="in" type="${s.type}" placeholder="${s.ph}" value="${esc(D[s.k] || "")}" ${s.type === "email" || s.type === "tel" ? 'dir="ltr"' : ""}>`;
+  }
+  function collect(s) {
+    if (s.type === "hours") D.hours = { from: box.querySelector("#hf").value, to: box.querySelector("#ht").value };
+    else if (s.type === "price") D.price = { amount: box.querySelector("#pa").value, cur: box.querySelector("#pc").value };
+    else if (s.type !== "days") { const e = box.querySelector("#in"); if (e) D[s.k] = e.value; }
+  }
+  const val = s => s.type === "days" ? D.days : s.type === "hours" ? D.hours : s.type === "price" ? D.price : D[s.k];
+  function step() {
+    const s = STEPS[i], last = i === STEPS.length - 1;
+    box.innerHTML = `<div class="bar"><i style="width:${Math.round((i + 1) / STEPS.length * 100)}%"></i></div><div class="cnt">الخطوة ${i + 1} من ${STEPS.length} — حساب معلم</div><h2 class="q">${s.q}</h2><p class="qh">${s.h}</p>${field(s)}<div class="err" id="er" role="alert"></div><div class="nav2"><button class="btn line" id="bk">رجوع</button><button class="btn gold" id="nx">${last ? "✅ إنشاء الحساب" : "التالي"}</button></div>`;
+    const inp = box.querySelector("#in"); if (inp) inp.focus();
+    box.querySelectorAll(".chip").forEach(c => c.onclick = () => { const k = c.dataset.d, a = D.days; a.includes(k) ? a.splice(a.indexOf(k), 1) : a.push(k); c.classList.toggle("on"); });
+    const eye = box.querySelector("#eye"); if (eye && inp) window.TLA.bindEye(eye, inp);
+    box.querySelector("#bk").onclick = () => { if (!i) return location.href = "account.html"; collect(s); i--; step(); };
+    const go = () => next(s, last, inp); box.querySelector("#nx").onclick = go; if (inp) inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); go(); } };
+  }
+  function next(s, last, inp) {
+    if (busy) return; collect(s);
+    if (s.ok) { const r = s.ok(val(s)); if (typeof r === "string") return box.querySelector("#er").textContent = r; }
+    if (!last) { i++; return step(); } submit();
+  }
+  async function submit() {
+    busy = true; const nx = box.querySelector("#nx"), er = box.querySelector("#er"); nx.disabled = true; er.className = "err okm"; er.textContent = "جارٍ إنشاء حسابك…";
+    try {
+      const sb = await client(), { data, error } = await sb.auth.signUp({ email: D.email.trim(), password: D.pass, options: { data: { tl_role: "teacher", full_name: D.name.trim(), whatsapp: (D.wa || "").replace(/[^\d+]/g, ""), country: D.country || "", work_days: D.days, hour_from: D.hours.from, hour_to: D.hours.to, price: Number(D.price.amount), currency: D.price.cur } } });
+      if (error) throw new Error(authErr(error.message));
+      if (data.user && data.user.identities && !data.user.identities.length) throw new Error(authErr("already registered"));
+      let ses = data.session;
+      if (!ses) { const l = await sb.auth.signInWithPassword({ email: D.email.trim(), password: D.pass }); if (l.error) throw new Error(authErr(l.error.message)); ses = l.data && l.data.session; }
+      if (!ses) throw new Error("تم إنشاء الحساب لكن تعذّر الدخول تلقائيًا. ارجع لصفحة الدخول واكتب بريدك وكلمة مرورك.");
+      box.innerHTML = `<h1>🎉 تم إنشاء حسابك</h1><p class="lead">أهلًا بك في تلاوة! بدأت <b>تجربتك المجانية 3 أيام</b> بكامل المزايا، ويُراجَع حسابك قبل ظهورك للطلاب. جارٍ فتح تطبيقك…</p>`;
+      setTimeout(() => { location.href = "teacher.html"; }, 700);
+    } catch (e) { er.className = "err"; er.textContent = e.message; nx.disabled = false; busy = false; }
+  }
+  step();
+})();
+</script><script src="tl-ui.js"></script></body></html>

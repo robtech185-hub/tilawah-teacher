@@ -1,0 +1,9 @@
+{
+  "appId": "com.tilawah.teacher",
+  "appName": "تلاوة المعلم",
+  "webDir": "www",
+  "plugins": {
+    "LocalNotifications": { "smallIcon": "ic_stat_teacher", "iconColor": "#287f5d" },
+    "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] }
+  }
+}
