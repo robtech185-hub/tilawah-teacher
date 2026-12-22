@@ -27,7 +27,9 @@ jobs:
         run: npx cap add android
 
       - name: Icons, colors and notification resources
-        run: cp -r android-res/res/* android/app/src/main/res/
+        run: |
+          find android-res/res -type f ! -name '*.png' ! -name '*.xml' -print -delete
+          cp -r android-res/res/* android/app/src/main/res/
 
       - name: Android 13 notification permission
         run: |
